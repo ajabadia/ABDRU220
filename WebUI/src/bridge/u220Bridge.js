@@ -10,7 +10,7 @@ const U220_DEFAULT_STATE = {
   'p1.coarse': 0, 'p1.fine': 0, 'p1.ampAttackMs': 2, 'p1.ampDecayMs': 120, 'p1.ampSustain': 0.72, 'p1.ampReleaseMs': 260,
   'p2.enabled': 0, 'p2.level': 0.7, 'p2.cutoffHz': 12000, 'lfo1.rate': 4.5, 'lfo1.depth': 0,
   'chorus.enabled': 1, 'chorus.mode': 0, 'chorus.rate': 0.35, 'chorus.depth': 0.45, 'chorus.mix': 0.25,
-  'reverb.enabled': 1, 'reverb.program': 2, 'reverb.mix': 0.28,
+  'reverb.enabled': 1, 'reverb.program': 2, 'reverb.mix': 0.28, 'dac32k.enabled': 1,
 };
 
 export function createU220Bridge() {

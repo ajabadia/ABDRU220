@@ -71,6 +71,7 @@ bool Abdru220PluginEngine::renderBlock(float* outL, float* outR, int numSamples)
 
     applyPendingProgramChangeLocked();
     const bool active = engine_.renderBlock(outL, outR, numSamples);
+    dac32k_.processStereo(outL, outR, numSamples);
     if (fxChorusOn_ >= 0.5f && fxChorusMix_ > 0.001f)
     {
         float cL[64], cR[64];

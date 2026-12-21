@@ -32,6 +32,7 @@ const std::array<ParamSpec, Abdru220PluginEngine::kParamCount> Abdru220PluginEng
     { 21u, "reverb.enabled",   "Reverb Power",    "Effects",   0.0f,  1.0f,   1.0f,  true,  true  },
     { 22u, "reverb.program",   "Reverb Program",  "Effects",   0.0f,  7.0f,   2.0f,  true,  false },
     { 23u, "reverb.mix",       "Reverb Mix",      "Effects",   0.0f,  1.0f,   0.28f, false, false },
+    { 24u, "dac32k.enabled",   "DAC 32 kHz Mode", "Master",    0.0f,  1.0f,   1.0f,  true,  true  },
 }};
 
 Abdru220PluginEngine::Abdru220PluginEngine()
@@ -57,6 +58,7 @@ void Abdru220PluginEngine::prepare(double sampleRate, int maxBlockSize) noexcept
     sampleRate_ = (sampleRate > 1000.0) ? sampleRate : 48000.0;
     voicePool_.prepare(sampleRate_);
     engine_.prepare(sampleRate_, maxBlockSize);
+    dac32k_.prepare(sampleRate_, 32000.0, 14200.0);
     chorus_.prepare(sampleRate_);
     reverb_.prepare(sampleRate_);
     applyFxParamsLocked();
@@ -65,7 +67,7 @@ void Abdru220PluginEngine::prepare(double sampleRate, int maxBlockSize) noexcept
 void Abdru220PluginEngine::reset() noexcept
 {
     std::lock_guard<std::mutex> lk(engineMutex_);
-    engine_.reset(); chorus_.reset(); reverb_.reset();
+    engine_.reset(); dac32k_.reset(); chorus_.reset(); reverb_.reset();
     liveTransport_ = {}; peakL_.store(0.0f, std::memory_order_relaxed); peakR_.store(0.0f, std::memory_order_relaxed);
 }
 
@@ -73,6 +75,7 @@ void Abdru220PluginEngine::applyFxParamsLocked() noexcept
 {
     chorus_.setParameters(static_cast<int>(std::clamp(fxChorusMode_, 0.0f, 7.0f)), fxChorusRate_, fxChorusDepth_, 0.25f, fxChorusOn_ >= 0.5f ? fxChorusMix_ : 0.0f);
     reverb_.setParameters(static_cast<int>(std::clamp(fxRevProg_, 0.0f, 7.0f)), 80, fxRevOn_ >= 0.5f ? static_cast<int>(std::clamp(fxRevMix_, 0.0f, 1.0f) * 100.0f) : 0);
+    dac32k_.setEnabled(dac32kOn_ >= 0.5f);
 }
 
 bool Abdru220PluginEngine::loadFactoryPresetLocked(int index) noexcept
@@ -96,6 +99,7 @@ bool Abdru220PluginEngine::setParamByKey(std::string_view key, float value) noex
     if (key == "reverb.enabled") { fxRevOn_ = value; applyFxParamsLocked(); return true; }
     if (key == "reverb.program") { fxRevProg_ = value; applyFxParamsLocked(); return true; }
     if (key == "reverb.mix")     { fxRevMix_ = value; applyFxParamsLocked(); return true; }
+    if (key == "dac32k.enabled") { dac32kOn_ = value; applyFxParamsLocked(); return true; }
     return engine_.setParamByKey(key, value);
 }
 
@@ -110,6 +114,7 @@ bool Abdru220PluginEngine::getParamByKey(std::string_view key, float& outValue) 
     if (key == "reverb.enabled") { outValue = fxRevOn_; return true; }
     if (key == "reverb.program") { outValue = fxRevProg_; return true; }
     if (key == "reverb.mix")     { outValue = fxRevMix_; return true; }
+    if (key == "dac32k.enabled") { outValue = dac32kOn_; return true; }
     return engine_.getParamByKey(key, outValue);
 }
 

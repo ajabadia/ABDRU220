@@ -17,7 +17,7 @@ int main()
     abd::u220::plugin::Abdru220PluginEngine plugin;
     check(std::string(plugin.getEngineTypeId()) == "u220_synth", "typeId == u220_synth");
     check(std::string(plugin.getEngineDisplayName()) == "ABDRU220", "displayName == ABDRU220");
-    check(plugin.getParamCount() == 24u, "paramCount == 24");
+    check(plugin.getParamCount() == 25u, "paramCount == 25");
     check(plugin.getFactoryPresetCount() == 64, "factoryPresetCount == 64");
     check(std::string(plugin.getFactoryPresetName(0)) == "A.PIANO 1", "preset 0 == A.PIANO 1");
 

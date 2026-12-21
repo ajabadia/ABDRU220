@@ -17,5 +17,5 @@ export const U220_PARAM_INDEX = {
   'p1.ampAttackMs': 7, 'p1.ampDecayMs': 8, 'p1.ampSustain': 9, 'p1.ampReleaseMs': 10,
   'p2.enabled': 11, 'p2.level': 12, 'p2.cutoffHz': 13, 'lfo1.rate': 14, 'lfo1.depth': 15,
   'chorus.enabled': 16, 'chorus.mode': 17, 'chorus.rate': 18, 'chorus.depth': 19, 'chorus.mix': 20,
-  'reverb.enabled': 21, 'reverb.program': 22, 'reverb.mix': 23,
+  'reverb.enabled': 21, 'reverb.program': 22, 'reverb.mix': 23, 'dac32k.enabled': 24,
 };

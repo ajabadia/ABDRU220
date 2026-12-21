@@ -30,6 +30,7 @@ export function mountU220FxStrip(hostEl, bridge, options = {}) {
   cRv.bodyEl.append(rvTop, rvKnobs);
   mountKitToggle(rvTop, scope, bridge, { key: 'reverb.enabled', label: 'Activo', default: 1 }, opts);
   mountKitSegmented(rvTop, scope, bridge, { key: 'reverb.program', label: 'Programa', choices: REVERB_PROGS, default: 2 }, opts);
+  mountKitToggle(rvTop, scope, bridge, { key: 'dac32k.enabled', label: 'DAC 32 kHz', default: 1 }, opts);
   mountKitKnob(rvKnobs, scope, bridge, { key: 'reverb.mix', label: 'Mezcla', min: 0, max: 1, defaultValue: 0.28 }, { ...opts, size: 'sm' });
 
   const sync = (st) => scope.syncAll(st || bridge.getState?.() || {});

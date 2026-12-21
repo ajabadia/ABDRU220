@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DspCore/Dac32kStage.h"
 #include "DspEffects/DspRolandBossReverb.h"
 #include "DspEffects/DspRolandJvChorus.h"
 #include "PluginWrapper/IPluginEngine.h"
@@ -23,7 +24,7 @@ struct ParamSpec { std::uint32_t idx; const char* id; const char* name; const ch
 class Abdru220PluginEngine final : public abd::plugin::IPluginEngine
 {
 public:
-    static constexpr std::size_t kParamCount = 24u;
+    static constexpr std::size_t kParamCount = 25u;
     static const std::array<ParamSpec, kParamCount> kSpecs;
 
     Abdru220PluginEngine();
@@ -87,6 +88,7 @@ private:
     abd::rompler::RomplerWavePool wavePool_ {};
     abd::rompler::StructuredRomplerEngine engine_ {};
     abd::rompler::RomplerBankIndex bankIndex_ {};
+    abd::dsp::Dac32kStage dac32k_ {};
     abd::dsp::DspRolandJvChorus chorus_ {};
     abd::dsp::DspRolandBossReverb reverb_ {};
     std::array<abd::plugin::ParamDescriptor, kParamCount> descriptors_ {};
@@ -98,7 +100,7 @@ private:
     std::atomic<int> pendingProgramChange_ { -1 };
     std::atomic<float> peakL_ { 0.0f }, peakR_ { 0.0f };
     float fxChorusOn_ { 1.0f }, fxChorusMode_ { 0.0f }, fxChorusRate_ { 0.35f }, fxChorusDepth_ { 0.45f }, fxChorusMix_ { 0.25f };
-    float fxRevOn_ { 1.0f }, fxRevProg_ { 2.0f }, fxRevMix_ { 0.28f };
+    float fxRevOn_ { 1.0f }, fxRevProg_ { 2.0f }, fxRevMix_ { 0.28f }, dac32kOn_ { 1.0f };
     int currentPreset_ { 0 };
 };
 
