@@ -7,6 +7,21 @@
 namespace abd::u220::plugin
 {
 
+namespace
+{
+int parsePresetIndexArg(std::string_view argsJson) noexcept
+{
+    const auto pos = argsJson.find("index");
+    if (pos != std::string_view::npos)
+    {
+        const auto colon = argsJson.find(':', pos);
+        if (colon != std::string_view::npos)
+            return std::atoi(std::string(argsJson.substr(colon + 1)).c_str());
+    }
+    return std::atoi(std::string(argsJson).c_str());
+}
+} // namespace
+
 std::string Abdru220PluginEngine::getTelemetryJson() const
 {
     std::ostringstream os;
@@ -22,9 +37,22 @@ std::string Abdru220PluginEngine::handleCustomBridgeCall(std::string_view method
 {
     if (method == "getState") return serializeStateJson();
     if (method == "getTelemetry") return getTelemetryJson();
+    if (method == "listFactoryPresets")
+    {
+        std::ostringstream os;
+        os << "[";
+        const int n = getFactoryPresetCount();
+        for (int i = 0; i < n; ++i)
+        {
+            if (i > 0) os << ',';
+            os << '"' << getFactoryPresetName(i) << '"';
+        }
+        os << "]";
+        return os.str();
+    }
     if (method == "loadFactoryPreset")
     {
-        const int idx = std::atoi(std::string(argsJson).c_str());
+        const int idx = parsePresetIndexArg(argsJson);
         return loadFactoryPreset(idx) ? "{\"ok\":true}" : "{\"ok\":false}";
     }
     if (method == "mountBankFromFile")

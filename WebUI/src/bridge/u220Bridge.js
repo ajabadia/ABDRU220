@@ -2,73 +2,110 @@
  * ABDRU220 Dual-Host Bridge (Native WebView2 RPC + Web AudioWorklet WASM fallback).
  * Strictly < 150 lines.
  */
-import { BaseWasmAudioBridge } from '@abdsynths/shared/utils';
+import { BaseWasmAudioBridge, createWebViewBridgeClient, detectHostKind } from '@abdsynths/shared/utils';
+import { U220_FACTORY_PRESETS, U220_PARAM_INDEX } from './u220Presets.js';
 
 const U220_DEFAULT_STATE = {
   level: 0.88, pan: 0, 'p1.level': 0.92, 'p1.cutoffHz': 16000, 'p1.resonance': 0.08,
   'p1.coarse': 0, 'p1.fine': 0, 'p1.ampAttackMs': 2, 'p1.ampDecayMs': 120, 'p1.ampSustain': 0.72, 'p1.ampReleaseMs': 260,
+  'p2.enabled': 0, 'p2.level': 0.7, 'p2.cutoffHz': 12000, 'lfo1.rate': 4.5, 'lfo1.depth': 0,
   'chorus.enabled': 1, 'chorus.mode': 0, 'chorus.rate': 0.35, 'chorus.depth': 0.45, 'chorus.mix': 0.25,
   'reverb.enabled': 1, 'reverb.program': 2, 'reverb.mix': 0.28,
 };
 
 export function createU220Bridge() {
-  const native = typeof window !== 'undefined' ? window.__ABD_BRIDGE__ : null;
-  const isNative = Boolean(native);
+  const win = typeof window !== 'undefined' ? window : null;
+  const isNative = detectHostKind(win) !== 'wasm';
   const state = { ...U220_DEFAULT_STATE };
   const listeners = new Set();
-  let presetName = 'A.PIANO 1';
-  let wasm = null;
+  let presetIndex = 0;
+  let presetName = U220_FACTORY_PRESETS[0];
 
-  const emit = () => { const snap = { ...state }; listeners.forEach((fn) => fn(snap)); };
+  const wasm = !isNative ? new BaseWasmAudioBridge({
+    processorName: 'u220-wasm-processor',
+    workletUrls: ['/wasm/u220Worklet.js', './wasm/u220Worklet.js'],
+    wasmUrls: ['/wasm/abdru220_dsp.wasm', './wasm/abdru220_dsp.wasm'],
+  }) : null;
+  const client = createWebViewBridgeClient({ wasmBridge: wasm });
+  const rpc = (method, args = {}) => (isNative && win?.__ABD_BRIDGE__?.call ? win.__ABD_BRIDGE__.call(method, args) : client?.call?.(method, args));
+  const emit = () => { const snap = { ...state, presetIndex, presetName }; listeners.forEach((fn) => fn(snap)); };
 
-  async function ensureWasm() {
-    if (isNative || wasm) return;
-    wasm = new BaseWasmAudioBridge({
-      processorName: 'u220-wasm-processor',
-      workletUrls: ['/wasm/u220Worklet.js', './wasm/u220Worklet.js'],
-      wasmUrls: ['/wasm/abdru220_dsp.wasm', './wasm/abdru220_dsp.wasm'],
-    });
-    wasm.onMessage?.((msg) => {
-      if (msg?.type === 'WASM_READY' && typeof fetch === 'function') {
-        void fetch('./banks/Roland_U110_U220.abdbank')
-          .then((r) => (r?.ok ? r.arrayBuffer() : null))
-          .then((buf) => { if (buf?.byteLength) wasm?.post?.({ type: 'MOUNT_BANK', binary: buf }); })
-          .catch(() => {});
+  const applyJson = (raw) => {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (parsed && typeof parsed === 'object') {
+        Object.entries(parsed.params || parsed).forEach(([k, v]) => { if (typeof v === 'number' && Number.isFinite(v)) state[k] = v; });
+        emit();
       }
+    } catch { /* ignore malformed state json */ }
+  };
+
+  if (wasm) {
+    wasm.onMessage?.((msg) => {
+      if (msg?.type === 'WASM_READY') {
+        wasm.post({ type: 'GET_STATE_JSON' });
+        if (typeof fetch === 'function') {
+          void fetch('./banks/Roland_U110_U220.abdbank')
+            .then((r) => (r?.ok ? r.arrayBuffer() : fetch('/banks/Roland_U110_U220.abdbank').then((r2) => (r2?.ok ? r2.arrayBuffer() : null))))
+            .then((buf) => { if (buf?.byteLength) { wasm.post({ type: 'MOUNT_BANK', binary: buf }); wasm.post({ type: 'RAW_MIDI', bytes: [0xc0, presetIndex & 0x7f] }); } })
+            .catch(() => {});
+        }
+      } else if (msg?.type === 'STATE_JSON' && msg.stateJson) applyJson(msg.stateJson);
     });
-    await wasm.initAudio();
+  } else if (isNative) {
+    void Promise.resolve(rpc('getState', {})).then(applyJson).catch(() => {});
   }
 
   return {
     isNative,
     getDescriptor: () => ({ typeId: 'u220_synth', displayName: 'ABDRU220 (Roland U-220 / U-110 / CM-32P)', supportsDrumMode: true, supportsBankArchives: true }),
-    getState: () => ({ ...state }),
+    getState: () => ({ ...state, presetIndex, presetName }),
     getParam: (k) => state[k] ?? 0,
     setParam: (k, v) => {
-      state[k] = Number(v);
-      if (isNative) native.setParam?.(k, Number(v));
-      else wasm?.post?.({ type: 'SET_STATE_JSON', stateJson: JSON.stringify({ [k]: Number(v) }) });
+      const num = Number(v);
+      if (!Number.isFinite(num)) return;
+      state[k] = num;
+      if (isNative) void rpc('setParamByKey', { key: k, value: num });
+      else if (wasm) {
+        const idx = U220_PARAM_INDEX[k];
+        wasm.post(Number.isInteger(idx) ? { type: 'SET_PARAM_INDEX', index: idx, value: num } : { type: 'SET_STATE_JSON', stateJson: JSON.stringify({ [k]: num }) });
+      }
       emit();
     },
+    getPresetIndex: () => presetIndex,
     getPresetName: () => presetName,
-    listFactoryPresets: () => ['A.PIANO 1', 'A.PIANO 3', 'A.PIANO 5', 'E.PIANO 1', 'VIB 2', 'SLAP 1', 'STRINGS 1', 'FANTASIA'],
+    listFactoryPresets: () => U220_FACTORY_PRESETS.slice(),
     loadFactoryPreset: (idx) => {
-      if (isNative) native.callRpc?.('loadFactoryPreset', String(idx));
-      else wasm?.post?.({ type: 'SET_STATE_JSON', stateJson: JSON.stringify({ factoryPresetIndex: idx }) });
+      const i = Math.max(0, Math.min(U220_FACTORY_PRESETS.length - 1, Number(idx) | 0));
+      presetIndex = i;
+      presetName = U220_FACTORY_PRESETS[i];
+      if (isNative) void Promise.resolve(rpc('loadFactoryPreset', { index: i })).then(() => rpc('getState', {})).then(applyJson).catch(() => {});
+      else if (wasm) { wasm.post({ type: 'RAW_MIDI', bytes: [0xc0, i & 0x7f] }); wasm.post({ type: 'GET_STATE_JSON' }); }
       emit();
       return true;
     },
     noteOn: (note, vel = 0.85) => {
-      if (isNative) native.noteOn?.(note, vel);
-      else void ensureWasm().then(() => wasm?.post?.({ type: 'NOTE_ON', note, velocity: vel }));
+      const n = Math.max(0, Math.min(127, Number(note) | 0)), v = Math.max(0.01, Math.min(1, Number(vel) || 0.85));
+      if (isNative) void rpc('noteOn', { note: n, velocity: v });
+      else if (wasm) { if (!wasm.isReady) void wasm.initAudio().then(() => wasm.post({ type: 'NOTE_ON', note: n, velocity: v })); else wasm.post({ type: 'NOTE_ON', note: n, velocity: v }); }
     },
     noteOff: (note) => {
-      if (isNative) native.noteOff?.(note);
-      else wasm?.post?.({ type: 'NOTE_OFF', note });
+      const n = Math.max(0, Math.min(127, Number(note) | 0));
+      if (isNative) void rpc('noteOff', { note: n }); else wasm?.post({ type: 'NOTE_OFF', note: n });
     },
-    allNotesOff: () => {
-      if (isNative) native.callRpc?.('allNotesOff', '');
-      else wasm?.post?.({ type: 'ALL_NOTES_OFF' });
+    allNotesOff: () => { if (isNative) void rpc('allNotesOff', {}); else wasm?.post({ type: 'ALL_NOTES_OFF' }); },
+    setPitchBend: (v) => {
+      const raw14 = Math.max(0, Math.min(16383, Math.round(8192 + Math.max(-1, Math.min(1, Number(v) || 0)) * 8191)));
+      if (isNative) void rpc('handleRawMidi', { bytes: [0xe0, raw14 & 0x7f, (raw14 >> 7) & 0x7f] });
+      else wasm?.post({ type: 'RAW_MIDI', bytes: [0xe0, raw14 & 0x7f, (raw14 >> 7) & 0x7f] });
+    },
+    setModWheel: (v) => {
+      const cc = Math.max(0, Math.min(127, Math.round((Number(v) || 0) * 127)));
+      if (isNative) void rpc('handleRawMidi', { bytes: [0xb0, 1, cc] }); else wasm?.post({ type: 'RAW_MIDI', bytes: [0xb0, 1, cc] });
+    },
+    setSustainPedal: (down) => {
+      const cc = down ? 127 : 0;
+      if (isNative) void rpc('handleRawMidi', { bytes: [0xb0, 64, cc] }); else wasm?.post({ type: 'RAW_MIDI', bytes: [0xb0, 64, cc] });
     },
     onStateChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     destroy: () => { listeners.clear(); wasm?.destroy?.(); },

@@ -34,6 +34,9 @@ export async function mountStandaloneU220(rootEl, options = {}) {
     startOctave: 2,
     onNoteOn: (n, v) => { midiMon.log?.({ dir: 'INT', bytes: [0x90, n, Math.round(v * 127)] }); bridge.noteOn(n, v); },
     onNoteOff: (n) => { midiMon.log?.({ dir: 'INT', bytes: [0x80, n, 0] }); bridge.noteOff(n); },
+    onPitchBend: (v) => bridge.setPitchBend?.(v),
+    onModWheel: (v) => bridge.setModWheel?.(v),
+    onSustain: (down) => bridge.setSustainPedal?.(down),
   });
 
   shell.registerCleanup(() => { midiMon.destroy?.(); panel?.destroy?.(); kbd?.destroy?.(); themeMgr.destroy(); bridge.destroy?.(); });

@@ -18,6 +18,7 @@ function copyStaticAssetsPlugin() {
       copyFile(path.resolve(__dirname, 'WebUI/src/wasm/abdru220_dsp.js'), 'wasm/abdru220_dsp.js');
       copyFile(path.resolve(__dirname, 'WebUI/src/wasm/abdru220_dsp.wasm'), 'wasm/abdru220_dsp.wasm');
       copyFile(path.resolve(__dirname, 'WebUI/src/wasm/u220Worklet.js'), 'wasm/u220Worklet.js');
+      copyFile(path.resolve(__dirname, 'Roland_U110_U220.abdbank'), 'banks/Roland_U110_U220.abdbank');
     },
   };
 }
