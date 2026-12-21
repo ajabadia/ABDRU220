@@ -39,9 +39,14 @@ void Abdru220PluginEngine::handleRawMidi(const std::uint8_t* data, std::size_t s
     else if (status == 0xB0u && size >= 3)
     {
         const int cc = data[1] & 0x7Fu, val = data[2] & 0x7Fu;
+        const float norm = static_cast<float>(val) / 127.0f;
         if (cc == 64) engine_.setSustainPedal(val >= 64);
         else if (cc == 120 || cc == 123) engine_.allNotesOff();
-        else if (cc == 74) (void)engine_.setParamByKey("p1.cutoffHz", 40.0f + (static_cast<float>(val) / 127.0f) * 17960.0f);
+        else if (cc == 7) (void)engine_.setParamByKey("level", norm * 1.5f);
+        else if (cc == 10) (void)engine_.setParamByKey("pan", (static_cast<float>(val - 64) / 63.0f));
+        else if (cc == 74) (void)engine_.setParamByKey("p1.cutoffHz", 40.0f + norm * 17960.0f);
+        else if (cc == 91) { fxRevMix_ = norm; applyFxParamsLocked(); }
+        else if (cc == 93) { fxChorusMix_ = norm; applyFxParamsLocked(); }
     }
     else if (status == 0xE0u && size >= 3)
     {
