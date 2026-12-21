@@ -57,6 +57,8 @@ std::string Abdru220PluginEngine::handleCustomBridgeCall(std::string_view method
     }
     if (method == "mountBankFromFile")
         return mountBankFromFile(std::string(argsJson)) ? "{\"ok\":true}" : "{\"ok\":false}";
+    if (method == "bootstrapWorkspace")
+        return bootstrapWorkspaceAndMountBank() ? "{\"ok\":true}" : "{\"ok\":false}";
     if (method == "allNotesOff") { allNotesOff(); return "{\"ok\":true}"; }
     return "{\"ok\":false}";
 }

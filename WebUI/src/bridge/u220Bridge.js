@@ -108,6 +108,7 @@ export function createU220Bridge() {
       if (isNative) void rpc('handleRawMidi', { bytes: [0xb0, 64, cc] }); else wasm?.post({ type: 'RAW_MIDI', bytes: [0xb0, 64, cc] });
     },
     onStateChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+    rpc,
     destroy: () => { listeners.clear(); wasm?.destroy?.(); },
   };
 }
