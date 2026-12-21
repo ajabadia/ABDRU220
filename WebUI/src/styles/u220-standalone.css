@@ -1,14 +1,102 @@
-/* ABDRU220 Standalone Layout — 100% tokenized, 0 color literals */
+/* ABDRU220 Standalone: 100vh Viewport-Locked Shell, Top LCD Bar, Scrollable Body, 155px Keyboard. 0 #hex/rgb/hsl. */
+
 html, body, #app {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--color-bg-base);
-  color: var(--color-text-main);
+  margin: 0; padding: 0; inline-size: 100%; block-size: 100vh; overflow: hidden;
+  display: flex; flex-direction: column; color: var(--color-text-main);
+  font-family: var(--font-sans); user-select: none;
 }
+html { background: var(--color-bg-base); }
+#app { background: transparent; }
+
+.abd-theme-bg {
+  background-color: var(--abd-bg-tint);
+  background-image: var(--abd-bg-lighting);
+  background-blend-mode: normal;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+input, textarea, select, [contenteditable="true"] { user-select: text; }
+button, [role="button"], .abd-engine-btn, .u220-route-btn { touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--accent, var(--color-accent)); outline-offset: 2px; }
+
+.abd-standalone-shell, .abd-standalone-stage {
+  display: flex; flex-direction: column; flex: 1 1 auto; min-block-size: 0; overflow: hidden;
+}
+.abd-standalone-top-strip, .abd-standalone-keyboard { flex: 0 0 auto; }
+
+.u220-body {
+  display: flex; flex-direction: column; gap: var(--space-3);
+  flex: 1 1 auto; min-block-size: 0; overflow-y: auto; overflow-x: hidden;
+  padding: var(--space-3); padding-block-end: var(--space-6);
+  max-inline-size: none; margin-inline: 0; inline-size: 100%; box-sizing: border-box;
+}
+.u220-body .abd-engine-panel--rompler { flex: 1 1 auto; min-block-size: 420px; }
+
+.u220-nav-hud {
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2);
+  flex-wrap: nowrap; flex-shrink: 0; min-inline-size: 0; overflow: visible;
+}
+.u220-clickable-pill { cursor: pointer; }
+.u220-nav-hud button[data-el="undo-btn"]:disabled,
+.u220-nav-hud button[data-el="redo-btn"]:disabled { opacity: 0.35; cursor: not-allowed; }
+.u220-hud-vu { display: inline-flex; align-items: center; }
+
+.u220-route-group { display: inline-flex; border: 1px solid var(--color-panel-border); border-radius: 4px; overflow: hidden; }
+.u220-route-btn {
+  border: 0; background: transparent; color: var(--color-text-muted); padding: 2px 7px;
+  font-size: var(--text-xs, 11px); font-weight: 600; cursor: pointer;
+}
+.u220-route-btn[aria-pressed="true"] { background: var(--accent, var(--color-accent)); color: var(--color-bg-base); }
+
+.u220-top-lcd-bar {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: var(--space-3); padding: var(--space-2) var(--space-3);
+  background: var(--navbar-bg, var(--color-panel-bg)); border-block-end: 1px solid var(--color-panel-border);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-panel-surface-elevated) 60%, transparent), var(--shadow-elevation-1);
+}
+.u220-lcd-left { grid-column: 1; justify-self: start; display: flex; align-items: center; gap: var(--space-2); }
+.u220-lcd-center { grid-column: 2; justify-self: center; display: flex; align-items: center; justify-content: center; gap: var(--space-3); flex-wrap: wrap; }
+.u220-lcd-console { display: flex; align-items: center; gap: var(--space-2); flex-wrap: nowrap; }
+.u220-lcd-console .abd-lcd-panel__pad { order: -1; margin-top: 0; }
+.u220-lcd-console .abd-lcd-panel__screen { min-inline-size: 220px; }
+.u220-lcd-actions-stack { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.u220-lcd-ops { grid-column: 3; justify-self: end; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.u220-lcd-ops .abd-engine-btn[aria-pressed="true"] {
+  background: var(--accent, var(--color-accent)); color: var(--color-bg-base); border-color: var(--accent, var(--color-accent));
+}
+
 #u220-fx-rack-host {
   border-top: 1px solid var(--color-panel-border);
   background: var(--color-panel-bg);
+}
+
+.keyboard-container.u220-keyboard-footer {
+  height: 155px; display: flex; flex-direction: column; padding: 6px 12px; flex-shrink: 0;
+  box-sizing: border-box; position: relative; background: var(--color-panel-bg);
+  border-block-start: 2px solid var(--color-panel-border);
+}
+.u220-keyboard-footer .keyboard-lower-section {
+  flex: 1; display: flex; gap: 10px; align-items: stretch; height: 100%; min-block-size: 0; position: relative;
+}
+.u220-keyboard-footer .wheels-block { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.u220-keyboard-footer #piano-keyboard { flex: 1; display: flex; align-items: stretch; min-inline-size: 0; height: 100%; }
+.keyboard-container.u220-keyboard-footer.collapsed { height: 36px; padding: 4px 12px; }
+.u220-keyboard-footer.collapsed .kbd-octave-controls,
+.u220-keyboard-footer.collapsed .kbd-transpose-controls,
+.u220-keyboard-footer.collapsed .wheels-block,
+.u220-keyboard-footer.collapsed .kbd-master-volume { display: none; }
+.u220-keyboard-footer.collapsed #piano-keyboard { height: 28px; }
+.u220-keyboard-footer .kbd-collapse-btn {
+  background: var(--color-panel-surface); border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-sm); color: var(--color-text-muted);
+}
+
+@media (max-width: 639px) {
+  #synth-keyboard-footer { height: 238px; }
+  .u220-keyboard-footer .keyboard-lower-section { flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 6px 10px; }
+  .u220-keyboard-footer .wheels-block { display: none; }
+  .keyboard-container.u220-keyboard-footer #piano-keyboard { order: -1; flex: 0 0 100%; height: 142px; --kbd-key-min-width: 0; }
+  .u220-keyboard-footer .kbd-octave-controls { flex-direction: row; align-self: center; gap: 6px; }
+  .u220-keyboard-footer .kbd-master-volume { flex: 1 1 auto; height: 76px; min-inline-size: 0; }
 }

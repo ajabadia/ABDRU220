@@ -1,5 +1,9 @@
 # Changelog — ABDRU220
 
+## [0.1.1] - 2026-12-21
+### Changed
+- **Audit Remediation & Dual-Host WebUI**: Added `DiagnosticSignalProbe`, lock-free `SpscQueue<UiCommand>`, `choc::json` RPCs, multi-bank `.abdbank` mounting, `SET_PARAM_KEY` in `u220Worklet.js`, canonical `StandaloneSynthShell`, `ensureWorkspaceGate`, `MultiBusFxRackModal`, `openHardwareMidiModal`, `WORKING FOLDER` `_covers/` seeding, and verified `pnpm test` (`4/4`) + full `build.bat`.
+
 ## [0.1.0] - 2026-12-21
 ### Added
 - **DSP Engine (`u220_synth`)**: Promoted `U220FactoryPresets.gen.h` (64 curated U-220 / U-110 RS-PCM tones mapped to `roland_u110_u220`) and `configureAsU220()` into `ABDShared::StructuredRompler`.
