@@ -6,6 +6,7 @@ import { createStandaloneSynthShell, createThemeManager, MidiMonitorModal } from
 import { createU220EnginePanel } from '@abdsynths/shared/components/synth-engines';
 import { createKeyboard } from '@abdsynths/midi-keyb';
 import { createU220Bridge } from './bridge/u220Bridge.js';
+import { mountU220FxStrip } from './ui/u220FxStrip.js';
 
 export async function mountStandaloneU220(rootEl, options = {}) {
   const bridge = options.bridge || createU220Bridge();
@@ -29,6 +30,7 @@ export async function mountStandaloneU220(rootEl, options = {}) {
   });
 
   const panel = createU220EnginePanel(shell.bodyEl, bridge, { engineTypeId: 'u220_synth', locale: 'es', showHeaderBar: true });
+  const fxStrip = mountU220FxStrip(shell.bodyEl, bridge, { locale: 'es', onParamInput: panel?.lcdApi?.onParamInput });
   const kbd = createKeyboard(shell.keyboardEl, {
     octaves: 5,
     startOctave: 2,
@@ -39,7 +41,7 @@ export async function mountStandaloneU220(rootEl, options = {}) {
     onSustain: (down) => bridge.setSustainPedal?.(down),
   });
 
-  shell.registerCleanup(() => { midiMon.destroy?.(); panel?.destroy?.(); kbd?.destroy?.(); themeMgr.destroy(); bridge.destroy?.(); });
+  shell.registerCleanup(() => { midiMon.destroy?.(); fxStrip?.destroy?.(); panel?.destroy?.(); kbd?.destroy?.(); themeMgr.destroy(); bridge.destroy?.(); });
   document.body?.classList.add('is-ready');
   return { shell, panel, bridge, kbd, destroy: () => shell.destroy() };
 }
