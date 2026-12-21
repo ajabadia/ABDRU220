@@ -41,6 +41,10 @@ abd_add_synth_plugin(
     AU_SUBTYPE_CODE "U220"
 )
 
+if(WIN32 AND TARGET ABDRU220_Standalone AND EXISTS "${U220_ROOT}/Assets/icons/abdru220.rc")
+    target_sources(ABDRU220_Standalone PRIVATE "${U220_ROOT}/Assets/icons/abdru220.rc")
+endif()
+
 set(U220_ROM_BANK_SIDECAR "${U220_ROOT}/Roland_U110_U220.abdbank")
 if(EXISTS "${U220_ROM_BANK_SIDECAR}")
     foreach(_tgt IN ITEMS ABDRU220_Standalone ABDRU220_VST3 ABDRU220_CLAP)
