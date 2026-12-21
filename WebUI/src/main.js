@@ -112,7 +112,7 @@ export async function mountStandaloneU220(rootEl, options = {}) {
   shell.bodyEl.classList.add('u220-body', 'abd-theme-bg');
   topLcd = mountTopLcdBar(shell.topStripEl, bridge, { onAction: handleAction, displayBus });
   createNoticeService({ host: shell.topStripEl, t });
-  panel = createU220EnginePanel(shell.bodyEl, bridge, { engineTypeId: 'u220_synth', locale, showHeaderBar: false });
+  panel = createU220EnginePanel(shell.bodyEl, bridge, { engineTypeId: 'u220_synth', locale, showHeaderBar: false, showPresetsTab: false });
   compareBtn = document.createElement('button'); compareBtn.type = 'button'; compareBtn.className = 'abd-engine-btn';
   compareBtn.setAttribute('aria-pressed', 'false'); compareBtn.textContent = t('navbar.compare');
   compareBtn.addEventListener('click', () => compareCtrl.toggle(compareBtn));
