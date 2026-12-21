@@ -1,6 +1,6 @@
 import '@abdsynths/shared/components/BankManager/unifiedBank.css';
 import {
-  UnifiedBankModal, createWorkspacePropertiesSaver, ensureWorkspaceGate,
+  UnifiedBankModal, createWorkspacePropertiesSaver, decodeAbdbankForRegistry, ensureWorkspaceGate,
 } from '@abdsynths/shared/components/BankManager/index.js';
 import { createWorkspaceStorageDriver } from '@abdsynths/shared/utils/BanksStorage/index.js';
 import { encodeCoverToWebpDataUrl, scanWorkspace, storeCoverDataUrl } from '@abdsynths/bank-manager-workspace';
@@ -14,9 +14,8 @@ export const U220_CATALOG = [
 ];
 
 const u220Registry = {
-  async decodeFile(_bytes, hints) {
-    const rel = String(hints?.relPath || '');
-    return { modelId: hints?.folderModelId || 'abdru220', confidence: 'high', bankName: rel.split('/').pop() || 'U-220 Bank', author: 'Roland / ABDSynths', presetCount: 64, formatId: 'abd_structured_rompler' };
+  async decodeFile(bytes, hints) {
+    return decodeAbdbankForRegistry(bytes, hints, 'abdru220', 'U-220');
   },
 };
 
@@ -50,7 +49,7 @@ export function openU220UnifiedBankModal({ bridge, locale = 'es', onClose } = {}
     scopeModels: U220_SCOPE_MODELS, modelCatalog: U220_CATALOG, builtInBanks: buildBuiltIns(), banks: [],
     onRefresh: async () => refreshWorkspace(),
     ...createWorkspacePropertiesSaver({ storageDriver, defaultModelId: 'abdru220', encodeCover: encodeCoverToWebpDataUrl, storeCoverDataUrl, onSaved: refreshWorkspace }),
-    getBankPresets: async (bank) => (Array.isArray(bank?.presets) && bank.presets.length ? bank.presets : buildBuiltIns()[0].presets),
+    getBankPresets: async (bank) => (Array.isArray(bank?.presets) && bank.presets.length ? bank.presets : (bank?.isBuiltIn ? buildBuiltIns()[0].presets : [])),
     onLoadSlot: async (slot, slotIdx, bank) => {
       if (!slot) return false;
       const rel = String(bank?.relPath || '');
