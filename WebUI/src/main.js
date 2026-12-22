@@ -87,6 +87,7 @@ export async function mountStandaloneU220(rootEl, options = {}) {
     else if (action === 'openPianoRoll') toolsModals.openPianoRoll();
     else if (action === 'openMpcPads') toolsModals.openMpcPads();
     else if (action === 'openMidiEffects') toolsModals.openMidiEffects();
+    else if (action === 'openMidiLearn') toolsModals.openMidiLearn?.();
     else if (action === 'openMidiMonitor') toolsModals.openMidiMonitor();
     else if (action === 'diagnosticProbe') toolsModals.openDiagnosticProbe();
     else if (action === 'audioMidiSettings') void toolsModals.openSettings();
@@ -112,7 +113,7 @@ export async function mountStandaloneU220(rootEl, options = {}) {
   shell.bodyEl.classList.add('u220-body', 'abd-theme-bg');
   topLcd = mountTopLcdBar(shell.topStripEl, bridge, { onAction: handleAction, displayBus });
   createNoticeService({ host: shell.topStripEl, t });
-  panel = createU220EnginePanel(shell.bodyEl, bridge, { engineTypeId: 'u220_synth', locale, showHeaderBar: false, showPresetsTab: false });
+  panel = createU220EnginePanel(shell.bodyEl, bridge, { engineTypeId: 'u220_synth', locale, showHeaderBar: false, showTabBar: false });
   compareBtn = document.createElement('button'); compareBtn.type = 'button'; compareBtn.className = 'abd-engine-btn';
   compareBtn.setAttribute('aria-pressed', 'false'); compareBtn.textContent = t('navbar.compare');
   compareBtn.addEventListener('click', () => compareCtrl.toggle(compareBtn));
@@ -137,7 +138,7 @@ export async function mountStandaloneU220(rootEl, options = {}) {
     unsubs.forEach((u) => u?.()); fxRack.destroy(); toolsModals.destroy(); patchHistory.destroy(); topLcd?.destroy?.(); panel?.destroy?.(); kbd?.destroy?.(); hud.destroy(); themeMgr.destroy(); displayBus.destroy();
     if (!options.bridge) bridge.destroy?.();
   });
-  document.body?.classList.add('is-ready');
+  toolsModals.startMidiLearn?.(); document.body?.classList.add('is-ready');
   return { shell, panel, bridge, kbd, destroy: () => shell.destroy() };
 }
 

@@ -86,5 +86,9 @@ export default defineConfig({
     createSharedBanksPlugin('roland-u220', path.resolve(__dirname, 'WebUI/dist')),
   ],
   build: { outDir: 'dist', emptyOutDir: true },
-  server: { port: 5362, fs: { allow: [path.resolve(__dirname, '..')] } },
+  server: {
+    port: 5362,
+    strictPort: true,
+    fs: { allow: [path.resolve(__dirname, '..')] },
+  },
 });
