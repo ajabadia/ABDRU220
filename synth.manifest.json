@@ -1,0 +1,46 @@
+{
+  "$schema": "../ABDShared/Contracts/synth_manifest.schema.json",
+  "schemaVersion": "1.0.0",
+  "productId": "abdru220",
+  "archetype": "dedicated_synth",
+  "brand": {
+    "title": "ABDRU220",
+    "subtitle": "Roland U-220 / U-110 / CM-32P RS-PCM Sound Module"
+  },
+  "theme": {
+    "defaultFamily": "u220",
+    "defaultPolarity": "dark",
+    "chassisMaterial": "anodized-dark",
+    "cheekStyle": "none"
+  },
+  "engine": {
+    "typeId": "u220_synth",
+    "contractId": "roland_u220",
+    "parameterSpecId": "roland_u220_parameter_spec",
+    "modulationMatrixId": null,
+    "surfaceMode": "unitkit_blocks"
+  },
+  "banks": {
+    "mode": "abdbank",
+    "abdModelFolder": "ABDRU220",
+    "scopeModels": [
+      "abdru220"
+    ],
+    "graduatesFromBaseRompler": true
+  },
+  "fxRack": [],
+  "tools": {
+    "arpeggiator": true,
+    "chordModal": false,
+    "mpcPads": true,
+    "pianoRoll": true,
+    "controlSequencer": false,
+    "midiLearn": true,
+    "performanceDeck": false,
+    "liveSysExInspector": false
+  },
+  "custom": {
+    "cppHooks": null,
+    "webEntry": null
+  }
+}

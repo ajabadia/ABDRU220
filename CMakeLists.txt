@@ -35,7 +35,7 @@ target_include_directories(ABDRU220_DrySmoke PRIVATE
     "${ABDSHARED_CODE_DIR}/../SDKs/choc"
 )
 target_compile_definitions(ABDRU220_DrySmoke PRIVATE
-    ABDRU220_TEST_BANK_PATH="${CMAKE_CURRENT_LIST_DIR}/Roland_U110_U220.abdbank"
+    ABDRU220_TEST_BANK_PATH="${CMAKE_CURRENT_LIST_DIR}/../WORKING FOLDER/ABDSynths/ABDRU220/Banks/Factory/Roland_U110_U220.abdbank"
 )
 target_link_libraries(ABDRU220_DrySmoke PRIVATE
     ABDShared::StructuredRompler
@@ -58,7 +58,7 @@ target_include_directories(ABDRU220_PluginAdapterTests PRIVATE
     "${ABDSHARED_CODE_DIR}/../SDKs/choc"
 )
 target_compile_definitions(ABDRU220_PluginAdapterTests PRIVATE
-    ABDRU220_TEST_BANK_PATH="${CMAKE_CURRENT_LIST_DIR}/Roland_U110_U220.abdbank"
+    ABDRU220_TEST_BANK_PATH="${CMAKE_CURRENT_LIST_DIR}/../WORKING FOLDER/ABDSynths/ABDRU220/Banks/Factory/Roland_U110_U220.abdbank"
 )
 target_link_libraries(ABDRU220_PluginAdapterTests PRIVATE
     ABDShared::StructuredRompler

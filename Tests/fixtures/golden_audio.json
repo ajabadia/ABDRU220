@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "engineId": "u220_synth",
+  "rmsL": 0.28061850,
+  "rmsR": 0.28329546,
+  "peakL": 1.10406244,
+  "peakR": 1.15152621,
+  "dcL": -0.01046858,
+  "dcR": -0.01046492,
+  "lowBandRms": 0.17839999,
+  "midBandRms": 0.18593645,
+  "highBandRms": 0.02995145,
+  "zeroCrossRate": 0.01765278,
+  "nanInfCount": 0
+}

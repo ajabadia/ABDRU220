@@ -10,6 +10,18 @@
 
 namespace abd::u220::plugin
 {
+namespace
+{
+int findFxIndex(std::string_view key) noexcept
+{
+    static constexpr const char* kFxKeys[9] = {
+        "chorus.enabled", "chorus.mode", "chorus.rate", "chorus.depth", "chorus.mix",
+        "reverb.enabled", "reverb.program", "reverb.mix", "dac32k.enabled",
+    };
+    for (int i = 0; i < 9; ++i) if (key == kFxKeys[i]) return i;
+    return -1;
+}
+} // namespace
 
 Abdru220PluginEngine::Abdru220PluginEngine()
 {
@@ -17,143 +29,204 @@ Abdru220PluginEngine::Abdru220PluginEngine()
     {
         const auto& s = ABDRU220::Registry::kParameters[i];
         std::uint32_t f = abd::plugin::kParamAutomatable;
-        if (s.valueType == 3u) f |= abd::plugin::kParamBoolean; else if (s.isDiscrete) f |= abd::plugin::kParamStepped;
+        if (s.valueType == 3u) f |= abd::plugin::kParamBoolean;
+        else if (s.isDiscrete) f |= abd::plugin::kParamStepped;
         descriptors_[i] = { s.index, s.id, s.name, s.group, s.minValue, s.maxValue, s.defaultValue, f };
     }
-    engine_.attachVoicePool(&voicePool_, 0);
-    engine_.attachWavePool(&wavePool_);
-    engine_.configureAsU220();
+    controlEngine_.configureAsU220();
+    factoryPresetCacheCount_ = std::min(64, controlEngine_.getFactoryPresetCount());
+    for (int i = 0; i < factoryPresetCacheCount_; ++i)
+    {
+        if (controlEngine_.loadFactoryPreset(i))
+        {
+            factoryPatchCache_[static_cast<std::size_t>(i)] = controlEngine_.patch();
+            abd::plugin::copyFixedSynthName(
+                factoryPresetNames_[static_cast<std::size_t>(i)].data(),
+                factoryPresetNames_[static_cast<std::size_t>(i)].size(),
+                controlEngine_.getCurrentPresetName());
+        }
+    }
+    audioEngine_.attachVoicePool(&audioVoicePool_, 0);
+    audioEngine_.attachWavePool(&audioFallbackWavePool_);
+    audioEngine_.configureAsU220();
+    abd::plugin::copyFixedSynthName(currentPresetName_.data(), currentPresetName_.size(), "A.PIANO 1");
     prepare(48000.0, 512);
     (void)bootstrapWorkspaceAndMountBank();
-    (void)loadFactoryPresetLocked(0);
+    (void)loadFactoryPreset(0);
 }
 
 void Abdru220PluginEngine::prepare(double sampleRate, int maxBlockSize) noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
+    std::lock_guard<std::mutex> lk(controlMutex_);
     sampleRate_ = (sampleRate > 1000.0) ? sampleRate : 48000.0;
-    voicePool_.prepare(sampleRate_);
-    engine_.prepare(sampleRate_, maxBlockSize);
+    controlEngine_.prepare(sampleRate_, maxBlockSize);
+    audioVoicePool_.prepare(sampleRate_);
+    audioEngine_.prepare(sampleRate_, maxBlockSize);
     dac32k_.prepare(sampleRate_, 32000.0, 14200.0);
     chorus_.prepare(sampleRate_);
     reverb_.prepare(sampleRate_);
     probe_.prepare(sampleRate_);
-    applyFxParamsLocked();
+    telemetry_.reset();
+    applyFxAudio(controlFx_);
 }
 
 void Abdru220PluginEngine::reset() noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    engine_.reset(); dac32k_.reset(); chorus_.reset(); reverb_.reset(); probe_.reset();
-    liveTransport_ = {}; activeVoices_.store(0, std::memory_order_relaxed);
-    peakL_.store(0.0f, std::memory_order_relaxed); peakR_.store(0.0f, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    controlEngine_.reset();
+    audioEngine_.reset();
+    dac32k_.reset();
+    chorus_.reset();
+    reverb_.reset();
+    probe_.reset();
+    telemetry_.reset();
+    audioTransport_ = {};
 }
 
-void Abdru220PluginEngine::applyFxParamsLocked() noexcept
+void Abdru220PluginEngine::publishSnapshotLocked() noexcept
 {
-    chorus_.setParameters(static_cast<int>(std::clamp(fxChorusMode_, 0.0f, 7.0f)), fxChorusRate_, fxChorusDepth_, 0.25f, fxChorusOn_ >= 0.5f ? fxChorusMix_ : 0.0f);
-    reverb_.setParameters(static_cast<int>(std::clamp(fxRevProg_, 0.0f, 7.0f)), 80, fxRevOn_ >= 0.5f ? static_cast<int>(std::clamp(fxRevMix_, 0.0f, 1.0f) * 100.0f) : 0);
-    dac32k_.setEnabled(dac32kOn_ >= 0.5f);
+    auto& slot = patchMailbox_.stagingSlot();
+    slot.patch = controlEngine_.patch();
+    slot.fx = controlFx_;
+    slot.presetIndex = controlPreset_;
+    abd::plugin::copyFixedSynthName(slot.presetName.data(), slot.presetName.size(), controlEngine_.getCurrentPresetName());
+    currentPresetName_ = slot.presetName;
+    revOnAtomic_.store(controlFx_[5], std::memory_order_relaxed);
+    revMixAtomic_.store(controlFx_[7], std::memory_order_relaxed);
+    patchMailbox_.publishFromControl();
 }
+
+void Abdru220PluginEngine::drainControlMidiMirrorLocked() const noexcept
+{
+    abd::plugin::SynthRawMidiChunk chunk {};
+    while (controlMidiMirrorQueue_.pop(chunk))
+    {
+        if (chunk.size == 0u) continue;
+        const std::uint8_t status = chunk.bytes[0] & 0xF0u;
+        if (status == 0xB0u && chunk.size >= 3u)
+        {
+            const int cc = chunk.bytes[1] & 0x7Fu, val = chunk.bytes[2] & 0x7Fu;
+            const float norm = static_cast<float>(val) / 127.0f;
+            if (cc == 7) (void)controlEngine_.setParamByKey("level", norm * 1.5f);
+            else if (cc == 10) (void)controlEngine_.setParamByKey("pan", static_cast<float>(val - 64) / 63.0f);
+            else if (cc == 74) (void)controlEngine_.setParamByKey("p1.cutoffHz", 40.0f + norm * 17960.0f);
+            else if (cc == 91) { controlFx_[7] = norm; revMixAtomic_.store(norm, std::memory_order_relaxed); }
+            else if (cc == 93) { controlFx_[4] = norm; }
+        }
+        else if (status == 0xC0u && chunk.size >= 2u)
+        {
+            const int prog = chunk.bytes[1] & 0x7Fu;
+            if (prog >= 0 && prog < factoryPresetCacheCount_)
+            {
+                controlPreset_ = prog;
+                controlEngine_.patch() = factoryPatchCache_[static_cast<std::size_t>(prog)];
+                controlEngine_.setCurrentPresetName(factoryPresetNames_[static_cast<std::size_t>(prog)].data());
+                currentPresetName_ = factoryPresetNames_[static_cast<std::size_t>(prog)];
+            }
+        }
+    }
+}
+
+const char* Abdru220PluginEngine::getCurrentPresetName() const noexcept { return currentPresetName_.data(); }
 
 std::uint32_t Abdru220PluginEngine::getTailSamples() const noexcept
 {
-    const double sec = (fxRevOn_ >= 0.5f && fxRevMix_ > 0.001f) ? 4.5 : 0.5;
-    return static_cast<std::uint32_t>(std::lround(sampleRate_ * sec));
-}
-
-bool Abdru220PluginEngine::loadFactoryPresetLocked(int index) noexcept
-{
-    if (index < 0 || index >= engine_.getFactoryPresetCount()) return false;
-    currentPreset_ = index;
-    return engine_.loadFactoryPreset(index);
+    const float on = revOnAtomic_.load(std::memory_order_relaxed);
+    const float mix = revMixAtomic_.load(std::memory_order_relaxed);
+    return static_cast<std::uint32_t>(std::lround(sampleRate_ * ((on >= 0.5f && mix > 0.001f) ? 4.5 : 0.5)));
 }
 
 bool Abdru220PluginEngine::loadFactoryPreset(int index) noexcept
-{ std::lock_guard<std::mutex> lk(engineMutex_); return loadFactoryPresetLocked(index); }
+{
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    drainControlMidiMirrorLocked();
+    if (index < 0 || index >= controlEngine_.getFactoryPresetCount()) return false;
+    controlPreset_ = index;
+    const bool ok = controlEngine_.loadFactoryPreset(index);
+    if (ok) publishSnapshotLocked();
+    return ok;
+}
 
 bool Abdru220PluginEngine::setParamByKey(std::string_view key, float value) noexcept
 {
     if (!std::isfinite(value)) return false;
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    if (key == "chorus.enabled") { fxChorusOn_ = value; applyFxParamsLocked(); return true; }
-    if (key == "chorus.mode")    { fxChorusMode_ = value; applyFxParamsLocked(); return true; }
-    if (key == "chorus.rate")    { fxChorusRate_ = value; applyFxParamsLocked(); return true; }
-    if (key == "chorus.depth")   { fxChorusDepth_ = value; applyFxParamsLocked(); return true; }
-    if (key == "chorus.mix")     { fxChorusMix_ = value; applyFxParamsLocked(); return true; }
-    if (key == "reverb.enabled") { fxRevOn_ = value; applyFxParamsLocked(); return true; }
-    if (key == "reverb.program") { fxRevProg_ = value; applyFxParamsLocked(); return true; }
-    if (key == "reverb.mix")     { fxRevMix_ = value; applyFxParamsLocked(); return true; }
-    if (key == "dac32k.enabled") { dac32kOn_ = value; applyFxParamsLocked(); return true; }
-    return engine_.setParamByKey(key, value);
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    drainControlMidiMirrorLocked();
+    const int fxIdx = findFxIndex(key);
+    bool ok = false;
+    if (fxIdx >= 0) { controlFx_[static_cast<std::size_t>(fxIdx)] = value; ok = true; }
+    else ok = controlEngine_.setParamByKey(key, value);
+    if (ok) publishSnapshotLocked();
+    return ok;
 }
 
 bool Abdru220PluginEngine::getParamByKey(std::string_view key, float& outValue) const noexcept
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    if (key == "chorus.enabled") { outValue = fxChorusOn_; return true; }
-    if (key == "chorus.mode")    { outValue = fxChorusMode_; return true; }
-    if (key == "chorus.rate")    { outValue = fxChorusRate_; return true; }
-    if (key == "chorus.depth")   { outValue = fxChorusDepth_; return true; }
-    if (key == "chorus.mix")     { outValue = fxChorusMix_; return true; }
-    if (key == "reverb.enabled") { outValue = fxRevOn_; return true; }
-    if (key == "reverb.program") { outValue = fxRevProg_; return true; }
-    if (key == "reverb.mix")     { outValue = fxRevMix_; return true; }
-    if (key == "dac32k.enabled") { outValue = dac32kOn_; return true; }
-    return engine_.getParamByKey(key, outValue);
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    drainControlMidiMirrorLocked();
+    const int fxIdx = findFxIndex(key);
+    if (fxIdx >= 0) { outValue = controlFx_[static_cast<std::size_t>(fxIdx)]; return true; }
+    return controlEngine_.getParamByKey(key, outValue);
 }
 
 std::string Abdru220PluginEngine::serializeStateJson() const
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    std::string base = engine_.serializeStateJson();
+    std::lock_guard<std::mutex> lk(controlMutex_);
+    drainControlMidiMirrorLocked();
+    std::string base = controlEngine_.serializeStateJson();
     std::ostringstream fx;
     fx.imbue(std::locale::classic());
-    fx << ",\"fx\":[" << fxChorusOn_ << ',' << fxChorusMode_ << ',' << fxChorusRate_ << ','
-       << fxChorusDepth_ << ',' << fxChorusMix_ << ',' << fxRevOn_ << ',' << fxRevProg_ << ','
-       << fxRevMix_ << ',' << dac32kOn_ << "]}";
+    fx << ",\"fx\":[";
+    for (int i = 0; i < 9; ++i) { if (i > 0) fx << ','; fx << controlFx_[static_cast<std::size_t>(i)]; }
+    fx << "]}";
     const auto pos = base.rfind('}');
-    if (pos != std::string::npos) return base.substr(0, pos) + fx.str();
-    return base;
+    return (pos != std::string::npos) ? base.substr(0, pos) + fx.str() : base;
 }
 
 bool Abdru220PluginEngine::deserializeStateJson(std::string_view j)
 {
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    try
+    bool engineOk = false;
     {
-        const auto v = choc::json::parse(j);
-        if (v.isObject() && v.hasObjectMember("fx") && v["fx"].isArray() && v["fx"].size() >= 9u)
+        std::lock_guard<std::mutex> lk(controlMutex_);
+        drainControlMidiMirrorLocked();
+        try
         {
-            const auto& fx = v["fx"];
-            auto numAt = [&](std::uint32_t i, float fb) {
-                const float x = static_cast<float>(fx[i].getWithDefault<double>(fb));
-                return std::isfinite(x) ? x : fb;
-            };
-            fxChorusOn_ = numAt(0, fxChorusOn_); fxChorusMode_ = numAt(1, fxChorusMode_);
-            fxChorusRate_ = numAt(2, fxChorusRate_); fxChorusDepth_ = numAt(3, fxChorusDepth_);
-            fxChorusMix_ = numAt(4, fxChorusMix_); fxRevOn_ = numAt(5, fxRevOn_);
-            fxRevProg_ = numAt(6, fxRevProg_); fxRevMix_ = numAt(7, fxRevMix_);
-            dac32kOn_ = numAt(8, dac32kOn_);
-            applyFxParamsLocked();
+            const auto v = choc::json::parse(j);
+            if (v.isObject() && v.hasObjectMember("fx") && v["fx"].isArray() && v["fx"].size() >= 9u)
+            {
+                const auto& fx = v["fx"];
+                for (std::uint32_t i = 0; i < 9u; ++i)
+                {
+                    const float x = static_cast<float>(fx[i].getWithDefault<double>(controlFx_[i]));
+                    if (std::isfinite(x)) controlFx_[i] = x;
+                }
+            }
         }
+        catch (...) {}
+        engineOk = controlEngine_.deserializeStateJson(j);
+        if (engineOk) publishSnapshotLocked();
     }
-    catch (...) {}
-    return engine_.deserializeStateJson(j);
-}
-const abd::engines::EngineControlInputDescriptor* Abdru220PluginEngine::getControlInputDescriptors(std::size_t& n) const noexcept { return engine_.getControlInputDescriptors(n); }
-void Abdru220PluginEngine::setControlInputs(const float* v, std::size_t n) noexcept { std::lock_guard<std::mutex> lk(engineMutex_); engine_.setControlInputs(v, n); }
-void Abdru220PluginEngine::clearControlInputs() noexcept { std::lock_guard<std::mutex> lk(engineMutex_); engine_.clearControlInputs(); }
-void Abdru220PluginEngine::setTransportContext(const abd::engines::EngineTransportContext& ctx) noexcept
-{
-    std::lock_guard<std::mutex> lk(engineMutex_);
-    auto eff = ctx;
-    if (std::abs(ctx.pitchBendSemitones) < 1e-4f && std::abs(liveTransport_.pitchBendSemitones) > 1e-4f) eff.pitchBendSemitones = liveTransport_.pitchBendSemitones;
-    engine_.setTransportContext(eff);
+    const bool fallbackOk = engineOk || abd::plugin::deserializeEngineStateJson(*this, j);
+    if (!engineOk && fallbackOk) { std::lock_guard<std::mutex> lk(controlMutex_); publishSnapshotLocked(); }
+    return fallbackOk;
 }
 
-void Abdru220PluginEngine::setParamByIndex(std::uint32_t i, float v) noexcept { if (i < kParamCount) (void)setParamByKey(ABDRU220::Registry::kParameters[i].id, v); }
-float Abdru220PluginEngine::getParamByIndex(std::uint32_t i) const noexcept { float v = 0.0f; return (i < kParamCount && getParamByKey(ABDRU220::Registry::kParameters[i].id, v)) ? v : 0.0f; }
+const abd::engines::EngineControlInputDescriptor* Abdru220PluginEngine::getControlInputDescriptors(std::size_t& n) const noexcept
+{ return controlEngine_.getControlInputDescriptors(n); }
+void Abdru220PluginEngine::setControlInputs(const float*, std::size_t) noexcept {}
+void Abdru220PluginEngine::clearControlInputs() noexcept {}
+
+void Abdru220PluginEngine::setTransportContext(const abd::engines::EngineTransportContext& ctx) noexcept
+{
+    bpmAtomic_.store(ctx.bpm, std::memory_order_relaxed);
+    masterTuneAtomic_.store(ctx.masterTuneSemitones, std::memory_order_relaxed);
+}
+
+void Abdru220PluginEngine::setParamByIndex(std::uint32_t i, float v) noexcept
+{ if (i < kParamCount) (void)setParamByKey(ABDRU220::Registry::kParameters[i].id, v); }
+
+float Abdru220PluginEngine::getParamByIndex(std::uint32_t i) const noexcept
+{ float v = 0.0f; return (i < kParamCount && getParamByKey(ABDRU220::Registry::kParameters[i].id, v)) ? v : 0.0f; }
 
 } // namespace abd::u220::plugin
 
