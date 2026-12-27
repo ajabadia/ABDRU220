@@ -1,6 +1,6 @@
 {
   "name": "abdru220",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "ABDRU220 — Roland U-220 / U-110 / CM-32P Synthesizer (ABDShared::StructuredRompler)",
   "type": "module",
