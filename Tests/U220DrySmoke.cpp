@@ -1,4 +1,5 @@
 #include "../Source/Plugin/U220PluginAdapter.h"
+#include "Testing/BankCheckHelper.h"
 
 #include <cmath>
 #include <cstdio>
@@ -22,10 +23,18 @@ int main()
     check(std::string(plugin.getFactoryPresetName(0)) == "A.PIANO 1", "preset 0 == A.PIANO 1");
 
     plugin.prepare(48000.0, 256);
-    const std::string bankPath = ABDRU220_TEST_BANK_PATH;
-    check(std::filesystem::exists(bankPath), "Roland_U110_U220.abdbank exists");
-    check(plugin.mountBankFromFile(bankPath) && plugin.isBankMounted(), "Mounts Roland_U110_U220.abdbank");
+    const std::string bankPath = abd::testing::resolveWorkspaceBankPath("ABDRU220", "Roland_U110_U220.abdbank", ABDRU220_TEST_BANK_PATH);
+    check(abd::testing::requireBankFile(bankPath, "abdru220", "ABDRU220", "Roland_U110_U220.abdbank", false),
+          "Roland_U110_U220.abdbank exists");
+    check(!bankPath.empty() && plugin.mountBankFromFile(bankPath) && plugin.isBankMounted(), "Mounts Roland_U110_U220.abdbank");
     check(plugin.mountedWaveCount() >= 400u, "Mounted >= 400 U-110/U-220 PCM waves");
+    for (const char* sec : { "Roland_U110_Drums.abdbank", "Roland_SN_U110_01_PipeOrgan_Harpsichord.abdbank", "roland_u220_Library.abdbank" })
+    {
+        const std::string secPath = abd::testing::resolveWorkspaceBankPath("ABDRU220", sec);
+        check(abd::testing::requireBankFile(secPath, "abdru220", "ABDRU220", sec, true), sec);
+        if (!secPath.empty())
+            check(plugin.mountBankFromFile(secPath, "", true), std::string("Mounts secondary ") + sec);
+    }
     std::printf("[INFO] Mounted wave count: %zu\n", plugin.mountedWaveCount());
 
     std::vector<float> bufL(256, 0.0f), bufR(256, 0.0f);
