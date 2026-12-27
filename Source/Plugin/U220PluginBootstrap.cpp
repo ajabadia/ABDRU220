@@ -4,6 +4,7 @@
 #include "PluginWrapper/BanksWorkspaceSeeder.h"
 #endif
 
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
@@ -63,7 +64,16 @@ bool Abdru220PluginEngine::bootstrapWorkspaceAndMountBank()
                 if (!entry.is_regular_file()) continue;
                 const auto fname = entry.path().filename().string();
                 if (entry.path().extension() == ".abdbank" && fname != "Roland_U110_U220.abdbank")
-                    (void)mountBankFromFile(entry.path().string(), "", true);
+                {
+                    std::string secId = entry.path().stem().string();
+                    for (char& ch : secId)
+                    {
+                        const auto uc = static_cast<unsigned char>(ch);
+                        if (std::isalnum(uc)) ch = static_cast<char>(std::tolower(uc));
+                        else ch = '_';
+                    }
+                    (void)mountBankFromFile(entry.path().string(), secId, true);
+                }
             }
             return true;
         }
