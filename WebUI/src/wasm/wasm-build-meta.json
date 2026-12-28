@@ -3,6 +3,6 @@
   "productId": "abdru220",
   "wasmFile": "WebUI/src/wasm/abdru220_dsp.wasm",
   "wasmSha256": "3b43355c527b1a0fc4f45fdd2a52df3f79238d9af8cf7630b1ccc12390ba1b19",
-  "dspSourcesSha256": "f407ad28cf7a13ac03a52d79b1b1395a7b738f174b0aabf8d002fc5392807058",
-  "sharedCommit": "6a021be1"
+  "dspSourcesSha256": "07843528837da3c5056b548ff72ff91485914ee081a153582a09e4fd4e877af0",
+  "sharedCommit": "0a059c13"
 }
