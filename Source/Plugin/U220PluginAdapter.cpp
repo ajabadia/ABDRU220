@@ -235,7 +235,7 @@ namespace abd::plugin
 const PluginDescriptor& getPluginDescriptor()
 {
     static const PluginDescriptor kDesc {
-        "com.abdsynths.abdru220", "ABDRU220", "ABD Synths", "https://github.com/ajabadia/ABDRU220", "0.1.0",
+        "com.abdsynths.abdru220", "ABDRU220", "ABD Synths", "https://github.com/ABDSynths/ABDRU220", "0.1.0",
         "Roland U-220 / U-110 / CM-32P RS-PCM Sound Module", 0x55323230u, 1024, 768, true, true, 0u
     };
     return kDesc;

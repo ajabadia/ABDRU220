@@ -23,7 +23,7 @@ export function mountStandaloneU220(rootEl, options = {}) {
     parameters: PARAMETERS_SPEC.parameters,
     i18n,
     maxVoices: 16,
-    aboutRepo: 'ajabadia/ABDRU220',
+    aboutRepo: 'ABDSynths/ABDRU220',
     aboutVersion: '0.1.0',
     aboutImageSrc: './assets/models/roland-u220.webp',
     keyboardSpecs: {
